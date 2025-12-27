@@ -1,43 +1,29 @@
 import discord
 from discord import app_commands
 from discord.ext import commands
-
 from config import TOKEN, GUILD_ID, CATEGORY_ID, STAFF_ROLE_ID
 
-# Intents
 intents = discord.Intents.default()
 intents.guilds = True
 intents.members = True
-intents.message_content = True  # privileged intent
+intents.message_content = True  # habilita privileged intent
 
 bot = commands.Bot(command_prefix="!", intents=intents)
-tickets_abertos = set()
 
+tickets_abertos = set()
 
 @bot.event
 async def on_ready():
-    await bot.wait_until_ready()  # garante que todos os guilds carregaram
     print(f"🟢 Bot conectado como {bot.user}")
 
-    # Depuração: mostrar todos os guilds que o bot consegue ver
-    print("Guilds disponíveis:", bot.guilds)
-
-    guild = bot.get_guild(GUILD_ID)
-    if guild is None:
-        # Bot não tem acesso ao guild, sincroniza globalmente
+    try:
+        guild = await bot.fetch_guild(GUILD_ID)  # busca direto da API
+        await bot.tree.sync(guild=guild)
+        print(f"🔁 Slash commands sincronizados no servidor: {guild.name}")
+    except discord.errors.Forbidden:
         await bot.tree.sync()
-        print("⚠️ Bot não tem acesso ao guild, comandos registrados globalmente")
-    else:
-        try:
-            await bot.tree.sync(guild=guild)
-            print(f"🔁 Slash commands sincronizados no servidor: {guild.name}")
-        except discord.errors.Forbidden:
-            # Caso ainda dê erro, sincroniza globalmente
-            await bot.tree.sync()
-            print("⚠️ Erro de permissão, comandos sincronizados globalmente")
+        print("⚠️ Bot não tem acesso ao guild, comandos sincronizados globalmente")
 
-
-# Views e selects
 class FecharTicketView(discord.ui.View):
     def __init__(self, user_id):
         super().__init__(timeout=None)
@@ -47,7 +33,6 @@ class FecharTicketView(discord.ui.View):
     async def fechar(self, interaction: discord.Interaction, button: discord.ui.Button):
         tickets_abertos.discard(self.user_id)
         await interaction.channel.delete()
-
 
 class TicketSelect(discord.ui.Select):
     def __init__(self):
@@ -78,6 +63,7 @@ class TicketSelect(discord.ui.Select):
 
     async def callback(self, interaction: discord.Interaction):
         user = interaction.user
+
         if user.id in tickets_abertos:
             await interaction.response.send_message(
                 "❌ Você já possui um ticket aberto.",
@@ -122,12 +108,10 @@ class TicketSelect(discord.ui.Select):
             ephemeral=True
         )
 
-
 class TicketView(discord.ui.View):
     def __init__(self):
         super().__init__(timeout=None)
         self.add_item(TicketSelect())
-
 
 @bot.tree.command(name="painel", description="Criar painel de tickets")
 @app_commands.guilds(discord.Object(id=GUILD_ID))
@@ -147,6 +131,5 @@ async def painel(interaction: discord.Interaction):
         "✅ Painel criado com sucesso.",
         ephemeral=True
     )
-
 
 bot.run(TOKEN)
