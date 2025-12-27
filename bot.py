@@ -4,20 +4,23 @@ from discord.ext import commands
 
 from config import TOKEN, GUILD_ID, CATEGORY_ID, STAFF_ROLE_ID
 
+# Intents
 intents = discord.Intents.default()
 intents.guilds = True
 intents.members = True
-intents.message_content = True  # habilita privileged intent
+intents.message_content = True  # privileged intent
 
 bot = commands.Bot(command_prefix="!", intents=intents)
-
 tickets_abertos = set()
 
 
 @bot.event
 async def on_ready():
-    print(f"🟢 Bot conectado como {bot.user}")
     await bot.wait_until_ready()  # garante que todos os guilds carregaram
+    print(f"🟢 Bot conectado como {bot.user}")
+
+    # Depuração: mostrar todos os guilds que o bot consegue ver
+    print("Guilds disponíveis:", bot.guilds)
 
     guild = bot.get_guild(GUILD_ID)
     if guild is None:
@@ -34,6 +37,7 @@ async def on_ready():
             print("⚠️ Erro de permissão, comandos sincronizados globalmente")
 
 
+# Views e selects
 class FecharTicketView(discord.ui.View):
     def __init__(self, user_id):
         super().__init__(timeout=None)
@@ -74,7 +78,6 @@ class TicketSelect(discord.ui.Select):
 
     async def callback(self, interaction: discord.Interaction):
         user = interaction.user
-
         if user.id in tickets_abertos:
             await interaction.response.send_message(
                 "❌ Você já possui um ticket aberto.",
