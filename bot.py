@@ -7,6 +7,7 @@ from config import TOKEN, GUILD_ID, CATEGORY_ID, STAFF_ROLE_ID
 intents = discord.Intents.default()
 intents.guilds = True
 intents.members = True
+intents.message_content = True  # habilita privileged intent
 
 bot = commands.Bot(command_prefix="!", intents=intents)
 
@@ -15,9 +16,22 @@ tickets_abertos = set()
 
 @bot.event
 async def on_ready():
-    await bot.tree.sync(guild=discord.Object(id=GUILD_ID))
     print(f"🟢 Bot conectado como {bot.user}")
-    print("🔁 Slash commands sincronizados")
+    await bot.wait_until_ready()  # garante que todos os guilds carregaram
+
+    guild = bot.get_guild(GUILD_ID)
+    if guild is None:
+        # Bot não tem acesso ao guild, sincroniza globalmente
+        await bot.tree.sync()
+        print("⚠️ Bot não tem acesso ao guild, comandos registrados globalmente")
+    else:
+        try:
+            await bot.tree.sync(guild=guild)
+            print(f"🔁 Slash commands sincronizados no servidor: {guild.name}")
+        except discord.errors.Forbidden:
+            # Caso ainda dê erro, sincroniza globalmente
+            await bot.tree.sync()
+            print("⚠️ Erro de permissão, comandos sincronizados globalmente")
 
 
 class FecharTicketView(discord.ui.View):
@@ -133,4 +147,3 @@ async def painel(interaction: discord.Interaction):
 
 
 bot.run(TOKEN)
-
